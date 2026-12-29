@@ -1,0 +1,85 @@
+<header class="topbar">
+  <div class="brand"><img src="logo.jpg" alt="MedITest logo"><h1>MEDITEST Diagnostics</h1></div>
+  <div>Call / WhatsApp <strong>8500896721</strong><small>Home Collection Available</small></div>
+</header>
+<main>
+  <section class="hero">
+    <div><p class="eyebrow">DIAGNOSTICS MANAGEMENT</p><h2>Test Selection &amp; Customer Billing</h2>
+      <p>Select tests, enter patient details and generate a bill.</p></div>
+    <span class="badge">{{ selected().size }} selected</span>
+  </section>
+  <section class="card catalog">
+    <div class="section-head"><div><h3>1. Select Tests</h3><p>Search and select tests for this patient.</p></div>
+      <div class="actions"><strong>{{ selectedMrp() | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong>
+        <button class="primary" [disabled]="!selected().size" (click)="add()">Add to Bill →</button></div></div>
+    <div class="toolbar">
+      <input type="search" placeholder="Search test name…" aria-label="Search test name" [ngModel]="query()" (ngModelChange)="search($event)">
+      <button (click)="clear()">Clear All</button>
+      <button (click)="showMargin.set(!showMargin())">{{ showMargin() ? 'Hide Margin' : 'Your Margin' }}</button>
+      <button (click)="openEdit()">Edit Prices</button>
+    </div>
+    <div class="status" aria-live="polite">Catalog: {{ source() === 'api' ? 'REST API' : source() === 'local' ? 'Local fallback' : 'Loading' }}
+      <button class="link" (click)="reload()">Reload</button></div>
+    @if (showMargin()) { <p class="notice">Selected margin <strong>{{ margin() | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></p> }
+    <div class="table-wrap"><table><thead><tr><th>Select</th><th>Test Name</th><th class="right">MRP</th></tr></thead>
+      <tbody>
+        @for (test of visible(); track test.id) {
+          <tr><td><input type="checkbox" [attr.aria-label]="'Select ' + test.name" [checked]="selected().has(test.id)" (change)="toggle(test.id)"></td>
+            <td>{{ test.name }}</td><td class="right">{{ test.mrp | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td></tr>
+        } @empty { <tr><td colspan="3">No matching tests.</td></tr> }
+      </tbody></table></div>
+    <div class="load"><span>Showing {{ visible().length }} of {{ filtered().length }}</span>
+      @if (visible().length < filtered().length) { <button (click)="limit.set(limit() + 10)">Load More ↓</button> }</div>
+  </section>
+  <section class="card bill-card">
+    <div class="section-head no-print"><div><h3>2. Customer Bill</h3><p>Enter patient details and apply a discount.</p></div>
+      <div class="actions"><button [disabled]="!items().length" (click)="download()">Download</button>
+      <button class="primary" [disabled]="!items().length" (click)="print()">Print Bill</button></div></div>
+    <article class="bill">
+      <div class="bill-head"><div><h2>MEDITEST Diagnostics</h2>
+        <p>Gazi E Millat Colony, Beside Mustafa Medical &amp; General Store, Hyderabad.</p>
+        <p>Contact: 8500896721 · Home Collection Available</p></div>
+        <div class="meta"><strong>{{ invoice }}</strong><span>{{ date | date:'mediumDate' }}</span></div></div>
+      <div class="patient">
+        <label>Patient Name<input [(ngModel)]="patient.name" placeholder="Enter patient name"></label>
+        <label>Mobile<input [(ngModel)]="patient.mobile" type="tel" placeholder="Enter mobile number"></label>
+        <label>Age<input [(ngModel)]="patient.age" type="number" min="0" placeholder="Age"></label>
+        <label>Gender<select [(ngModel)]="patient.gender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+        <label>Referred by Doctor<input [(ngModel)]="patient.doctor" placeholder="Doctor name"></label>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Test Name</th><th class="right">MRP</th><th class="right">Final Price</th><th class="no-print">Action</th></tr></thead>
+        <tbody>
+          @for (item of items(); track item.test.id) {
+            <tr><td>{{ item.test.name }}</td><td class="right">{{ item.test.mrp | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td>
+              <td class="right"><span class="print-only">{{ item.price | currency:'INR':'symbol':'1.2-2':'en-IN' }}</span>
+                <input class="price-input no-print" type="number" min="0" step="0.01" [attr.aria-label]="'Final price for ' + item.test.name" [ngModel]="item.price" (ngModelChange)="setPrice(item.test.id, $event)"></td>
+              <td class="no-print"><button (click)="remove(item.test.id)">Remove</button></td></tr>
+          } @empty { <tr><td colspan="4">Select tests above and click Add to Bill.</td></tr> }
+        </tbody></table></div>
+      <div class="summary">
+        <div><span>Total MRP</span><strong>{{ summary.mrp | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></div>
+        <div><label for="discount">Discount (%)</label><input class="price-input no-print" id="discount" type="number" min="0" max="100" [(ngModel)]="discount"><span class="print-only">{{ discount }}%</span></div>
+        <div><span>Discount amount</span><strong>{{ summary.discountAmount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></div>
+        <div class="grand"><span>Grand Total</span><strong>{{ summary.total | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></div>
+        @if (showMargin()) { <div class="no-print"><span>Technician margin</span><strong>{{ billMargin | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></div> }
+      </div>
+    </article>
+  </section>
+</main>
+@if (editing()) {
+  <div class="overlay" (keydown.escape)="editing.set(false)">
+    <section class="dialog" role="dialog" aria-modal="true" aria-label="Edit prices">
+      <div class="section-head"><h3>Edit Prices</h3><button (click)="editing.set(false)">Close</button></div>
+      <input type="search" placeholder="Search prices…" aria-label="Search prices" [ngModel]="editQuery()" (ngModelChange)="editQuery.set($event)">
+      <div class="edit-table"><table><thead><tr><th>Test</th><th>MRP</th><th>B2B</th></tr></thead><tbody>
+        @for (test of editVisible(); track test.id) {
+          <tr><td>{{ test.name }}</td>
+            <td><input type="number" min="0" step="0.01" [attr.aria-label]="'MRP for ' + test.name" [ngModel]="test.mrp" (ngModelChange)="changeDraft(test.id, 'mrp', $event)"></td>
+            <td><input type="number" min="0" step="0.01" [attr.aria-label]="'B2B for ' + test.name" [ngModel]="test.b2b" (ngModelChange)="changeDraft(test.id, 'b2b', $event)"></td></tr>
+        }
+      </tbody></table></div>
+      <div class="actions"><button (click)="editing.set(false)">Cancel</button><button class="primary" [disabled]="!draftsValid()" (click)="saveDrafts()">Save Prices</button></div>
+    </section>
+  </div>
+}
+

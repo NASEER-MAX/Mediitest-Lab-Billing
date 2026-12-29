@@ -1,48 +1,44 @@
-# MedITest Diagnostics - Static Lab Billing Application
+# MedITest Diagnostics Billing
 
-## How it works
+Angular 21 standalone application for test selection and customer billing. The original project remains unchanged.
 
-1. The lab technician searches for and selects customer tests.
-2. The application compares the technician/lab supplier cost across:
-   - MedMax
-   - MedPlus
-   - Vijaya
-3. The lowest supplier cost is automatically selected for each test.
-4. The customer price is kept separate from the supplier cost.
-5. A standard customer bill is generated using the customer price.
-6. The screen shows test name, rate, quantity, total and grand total.
-7. The bill can be printed using the browser print dialog.
-8. The bill can also be downloaded as a `.txt` file.
+## Requirements
+
+Node.js 24 and npm. Install dependencies with `npm ci`.
 
 ## Run
 
-This is a static application. No server, database or installation is required.
+1. Run `npm run api` in one terminal to start the sample catalog REST service on port 3001.
+2. Run `npm start` in another terminal.
+3. Open http://127.0.0.1:4200.
 
-On Windows:
-- Extract the ZIP.
-- Double-click `index.html`.
+The Angular development server proxies `/api` to the sample service. If the service is stopped, times out, returns an error, or returns an invalid or empty catalog, the application uses the bundled constant and displays “Local fallback”. Use Reload to retry. The sample API serves the same initial catalog as the constant.
 
-Or from Command Prompt:
-- `cd meditest-lab-billing`
-- `start index.html`
+## REST contract
 
-## Change prices/tests
+`GET /api/tests` returns a JSON array, for example
 
-Edit the `tests` array in `app.js`.
+```json
+[
+  { "id": 1, "name": "CBC", "mrp": 400, "b2b": 280 }
+]
+```
 
-Each test follows this format:
+IDs must be unique positive integers. Names must be nonempty and prices must be finite nonnegative numbers. The client times out after five seconds. Configure the production web server to route `/api/tests` to your real catalog service. Change `CATALOG_URL` in `src/app/catalog.service.ts` if your endpoint differs. The development proxy is not included in the production build.
 
-{
-  name: "CBC",
-  MedMax: 300,
-  MedPlus: 280,
-  Vijaya: 320,
-  customerPrice: 400
-}
+## Features
 
-`MedMax`, `MedPlus`, and `Vijaya` are internal supplier costs.
-`customerPrice` is the amount shown on the customer bill.
+Search, pagination, selection, bill editing, discounts, technician margin, patient details, print and text download. Price edits are in memory and reset on reload. Patient details are held in memory and included in explicit bill downloads and printing. Invoice numbers are generated locally for this prototype. A production billing system needs a backend for durable invoices, authoritative pricing and business requirements.
 
-## Important
+## Verification
 
-This is intentionally a front-end/static prototype. Data is stored in JavaScript and is not connected to a database or backend.
+`npm test` runs the Node test suite. `npm run build` produces the production application in `dist/meditest-angular/browser`.
+
+## Structure
+
+- `src/app/catalog.constants.ts` contains the original 904-test fallback catalog.
+- `src/app/catalog.service.ts` fetches and validates the REST catalog.
+- `src/app/billing.ts` contains validation and billing calculations.
+- `api.mjs` provides the local demonstration endpoint.
+
+
